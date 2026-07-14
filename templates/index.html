@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLP Scoreboard Editor 25 - Web Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#0f172a',
+                        cardBg: '#1e293b'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-darkBg text-slate-100 min-h-screen font-sans antialiased">
+
+    <header class="border-b border-slate-800 bg-slate-900/50 backdrop-blur py-4 px-6 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide text-indigo-400">FLP Scoreboard Editor 25</h1>
+            <span class="text-xs bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-500/30">نسخة الويب v1.0</span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <div class="lg:col-span-1 space-y-6">
+            <div class="bg-cardBg p-6 rounded-2xl border border-slate-800 shadow-xl">
+                <h2 class="text-lg font-semibold mb-4 text-slate-200">تحميل ملف الـ Scoreboard</h2>
+                <div class="border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition-colors relative">
+                    <input type="file" id="fileInput" class="absolute inset-0 opacity-0 cursor-pointer" onchange="uploadFile()" />
+                    <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                    <p class="mt-2 text-sm text-slate-400" id="uploadStatus">اسحب ملف .BIG هنا أو اضغط للتصفح</p>
+                </div>
+            </div>
+
+            <div class="bg-cardBg p-6 rounded-2xl border border-slate-800 shadow-xl">
+                <h2 class="text-lg font-semibold mb-4 text-slate-200">تعديل الإحداثيات (Offsets)</h2>
+                <div id="controlsContainer" class="space-y-4 max-h-[400px] overflow-y-auto pr-2">
+                    <p class="text-sm text-slate-500">قم برفع ملف أولاً لعرض المتغيرات...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-cardBg p-6 rounded-2xl border border-slate-800 shadow-xl h-full flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-slate-200">شاشة المعاينة التفاعلية</h2>
+                    <button onclick="saveChanges()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-5 py-2 rounded-xl transition-colors shadow-lg shadow-indigo-600/20">
+                        حفظ التعديلات وتصدير الملف
+                    </button>
+                </div>
+                
+                <div class="flex-1 bg-slate-950 rounded-xl border border-slate-800 min-h-[400px] flex items-center justify-center relative overflow-hidden">
+                    <div id="scoreboardCanvas" class="relative w-[586px] h-[156px] bg-slate-900 border border-indigo-500/30 rounded shadow-2xl flex items-center justify-center">
+                        <span class="text-slate-600 text-xs">مساحة المعاينة للـ Scoreboard</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // دالة رفع الملف والتعامل مع السيرفر
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            const statusText = document.getElementById('uploadStatus');
+            if (!fileInput.files.length) return;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            statusText.innerText = "جاري الرفع والمعالجة...";
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                
+                if (result.status === "success") {
+                    statusText.innerText = `تم تحميل: ${result.filename} (${result.internal_name})`;
+                    buildControls(result.data.offsets);
+                } else {
+                    statusText.innerText = "خطأ أثناء المعالجة: " + result.error;
+                }
+            } catch (error) {
+                statusText.innerText = "فشل الاتصال بالسيرفر.";
+            }
+        }
+
+        // بناء حقول التحكم ديناميكياً بناءً على ملف الأوفستس
+        function buildControls(offsets) {
+            const container = document.getElementById('controlsContainer');
+            container.innerHTML = '';
+            
+            for (const [key, value] of Object.entries(offsets)) {
+                const div = document.createElement('div');
+                div.className = "flex flex-col space-y-1";
+                div.innerHTML = `
+                    <label class="text-xs text-slate-400 font-medium">${key}</label>
+                    <input type="text" value="${value}" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        // دالة حفظ التغييرات وإرسالها لبايثون
+        async function saveChanges() {
+            alert('سيتم إرسال القيم وتحديث الـ Hex Code للملف وحفظه كأرشيف .BIG جديد!');
+        }
+    </script>
+</body>
+</html>
