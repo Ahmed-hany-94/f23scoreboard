@@ -1,2 +1,2 @@
-# flp-scoreboard-editor-25
-A tool to make scoreboard mods for FC 25
+# scoreboard--F23
+A tool to make scoreboard mods for F23
